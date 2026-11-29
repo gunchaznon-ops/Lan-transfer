@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ส่งไฟล์ไม่ลดคุณภาพ</title>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--tx:#14171c;--mu:#667085;--ac:#2563eb;--bd:#e1e4ea;--ok:#16a34a;--er:#dc2626}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1218;--card:#181c25;--tx:#eef0f4;--mu:#98a2b3;--ac:#4f8cff;--bd:#2a303c}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,-apple-system,"Noto Sans Thai",Sarabun,sans-serif}
+main{max-width:640px;margin:0 auto;padding:16px}
+h1{font-size:1.4rem;margin:8px 0 4px}
+.sub{color:var(--mu);margin:0 0 16px;font-size:.92rem}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:16px;margin-bottom:14px}
+.card h2{font-size:1.05rem;margin:0 0 10px}
+.hide{display:none}
+button,input,label.btn{font:inherit;border:1px solid var(--bd);background:var(--card);color:var(--tx);padding:11px 14px;border-radius:10px;cursor:pointer}
+button.pri{background:var(--ac);border-color:var(--ac);color:#fff}
+.tabs{display:flex;gap:8px;margin-bottom:12px}.tabs button{flex:1}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
+#status{display:inline-block;padding:3px 10px;border-radius:99px;font-size:.85rem;background:var(--bd);color:var(--mu);font-weight:400}
+#status.ok{background:var(--ok);color:#fff}#status.er{background:var(--er);color:#fff}
+.code{font:700 2.6rem/1.2 ui-monospace,monospace;letter-spacing:.3em;text-align:center;margin:8px 0;padding-left:.3em}
+#ci{flex:1;min-width:0;font:700 1.6rem ui-monospace,monospace;text-align:center;letter-spacing:.25em;text-transform:uppercase}
+.qr{display:block;margin:8px auto;width:min(100%,220px);height:auto;image-rendering:pixelated;border-radius:8px}
+.step{font-size:.9rem;color:var(--mu);text-align:center}
+#drop{border:2px dashed var(--bd);border-radius:14px;padding:26px 12px;text-align:center;color:var(--mu);cursor:pointer}
+.item{border-top:1px solid var(--bd);padding:10px 0}.item:first-child{border-top:0}
+.nm{word-break:break-all;font-weight:600}.meta{font-size:.82rem;color:var(--mu)}
+.bar{height:6px;background:var(--bd);border-radius:9px;overflow:hidden;margin:6px 0}
+.bar i{display:block;height:100%;width:0;background:var(--ac)}
+.item img,.item video{max-width:100%;max-height:200px;border-radius:8px;margin-top:6px;display:block}
+a.dl{display:inline-block;margin-top:6px;color:#fff;background:var(--ok);padding:8px 14px;border-radius:10px;text-decoration:none}
+.tip{font-size:.82rem;color:var(--mu);margin:8px 0 0}
+.msg{background:var(--bg);border-radius:10px;padding:8px 10px;margin:4px 0;word-break:break-word;white-space:pre-wrap}
+.msg.me{border-left:3px solid var(--ac)}
+.x{padding:4px 10px;font-size:.85rem}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:rgba(0,0,0,.8);color:#fff;padding:8px 16px;border-radius:99px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:20}
+#toast.on{opacity:1}
+#scanBox{position:fixed;inset:0;z-index:9;background:rgba(0,0,0,.88);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px}
+#scanBox.hide{display:none}#scanMsg{text-align:center;max-width:420px;margin:0}#cam{width:min(100%,420px);border-radius:12px;background:#000}
+</style>
+</head>
+<body>
+<main>
+<h1>📡 ส่งไฟล์ไม่ลดคุณภาพ</h1>
+<p class="sub">รูป วิดีโอ ไฟล์อะไรก็ได้ ส่งตรงระหว่างเครื่อง (P2P) ต้นฉบับ 100% ใช้เน็ต/Wi-Fi วงเดียวกัน</p>
+
+<section class="card" id="conn">
+  <h2>1) เชื่อมต่อเครื่อง <span id="status">ยังไม่เชื่อมต่อ</span></h2>
+  <div class="tabs">
+    <button id="tHost" class="pri">📤 สร้างห้อง</button>
+    <button id="tJoin">📥 เข้าห้อง</button>
+  </div>
+
+  <div id="pHost" class="hide">
+    <div class="step">ให้อีกเครื่องใส่รหัสนี้ หรือสแกน QR</div>
+    <div class="code" id="codeOut">…</div>
+    <canvas id="qr" class="qr"></canvas>
+    <div class="row" style="justify-content:center"><button id="bShare">🔗 แชร์ลิงก์ห้อง</button><button id="bCopy">📋 คัดลอกรหัส</button></div>
+  </div>
+
+  <div id="pJoin" class="hide">
+    <div class="step">พิมพ์รหัส 5 ตัวจากเครื่องที่สร้างห้อง</div>
+    <div class="row">
+      <input id="ci" maxlength="5" placeholder="•••••" autocomplete="off" autocapitalize="characters" spellcheck="false">
+      <button class="pri" id="bJoin">เชื่อมต่อ</button>
+    </div>
+    <div class="row"><button id="bScan">📷 สแกน QR แทน</button><button id="bLast" class="hide"></button></div>
+  </div>
+  <div class="row"><button id="bRe" class="hide">🔄 เชื่อมต่อใหม่</button></div>
+  <p class="tip">ใช้อินเทอร์เน็ตแค่ตอนจับคู่ (ผ่านเซิร์ฟเวอร์สาธารณะของ PeerJS) ตัวไฟล์ส่งตรงระหว่างเครื่อง ไม่ผ่านเซิร์ฟเวอร์</p>
+</section>
+
+<section class="card" id="xfer" style="opacity:.5;pointer-events:none">
+  <h2>2) ส่งไฟล์และข้อความ (ส่งได้ทั้งสองทาง)</h2>
+  <div id="drop">แตะเพื่อเลือกไฟล์ · ลากมาวางตรงไหนก็ได้ในหน้า · หรือวางรูปจากคลิปบอร์ด (Ctrl+V)<input id="file" type="file" multiple hidden></div>
+  <p class="tip">ส่งเป็นไบต์ต้นฉบับ ไม่บีบอัด ไม่ลดความละเอียด · iPhone ให้เลือกจาก “ไฟล์” เพื่อได้ต้นฉบับเต็มที่สุด</p>
+  <div class="row"><input id="ti" placeholder="พิมพ์ข้อความ/ลิงก์ แล้วส่ง…" style="flex:1;min-width:0"><button class="pri" id="bTxt">ส่ง</button></div>
+  <div class="row"><button id="bAll">⬇️ บันทึกทั้งหมด</button><button id="bClr">ล้างรายการ</button></div>
+  <div id="list"></div>
+</section>
+</main>
+
+<div id="toast"></div>
+<div id="scanBox" class="hide">
+  <video id="cam" playsinline muted></video>
+  <p id="scanMsg">เล็ง QR ให้อยู่ในกรอบ</p>
+  <button id="scanRetry" class="pri hide">📷 ขออนุญาตกล้องอีกครั้ง</button>
+  <div class="row"><label class="btn">📷 ถ่าย/เลือกรูป QR<input id="scanImg" type="file" accept="image/*" capture="environment" hidden></label><button id="scanX">ยกเลิก</button></div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const AL='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',PRE='lanx-',PIECE=16384,READ=1<<20;
+let peer,conn,dc,rx=null,chain=Promise.resolve(),scanStop=null;
+
+function setSt(t,c){const s=$('status');s.textContent=t;s.className=c||''}
+function err(e){setSt('ผิดพลาด: '+(e&&(e.message||e.type)||e),'er')}
+function fmt(n){const u=['B','KB','MB','GB'];let i=0;while(n>=1024&&i<3){n/=1024;i++}return n.toFixed(i?1:0)+' '+u[i]}
+const norm=s=>(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+function rnd(){let s='';for(const x of crypto.getRandomValues(new Uint8Array(5)))s+=AL[x%32];return s}
+
+/* tabs */
+function tab(h){
+  $('pHost').classList.toggle('hide',!h);$('pJoin').classList.toggle('hide',h);
+  $('tHost').className=h?'pri':'';$('tJoin').className=h?'':'pri';
+  if(h&&!peer)host();
+}
+$('tHost').onclick=()=>tab(true);$('tJoin').onclick=()=>tab(false);
+
+/* QR */
+function drawQR(text){
+  const c=$('qr');
+  if(typeof qrcode!=='function'){c.style.display='none';return}
+  const q=qrcode(0,'M');q.addData(text);q.make();
+  const n=q.getModuleCount(),m=4,s=Math.max(4,Math.floor(300/(n+2*m)));
+  c.width=c.height=(n+2*m)*s;
+  const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.fillStyle='#000';
+  for(let r=0;r<n;r++)for(let k=0;k<n;k++)if(q.isDark(r,k))x.fillRect((k+m)*s,(r+m)*s,s,s);
+}
+function scan(cb){
+  const msg=t=>{$('scanMsg').textContent=t};
+  $('scanBox').classList.remove('hide');msg('กำลังเปิดกล้อง…');
+  const v=$('cam'),cv=document.createElement('canvas'),cx=cv.getContext('2d',{willReadFrequently:true});
+  const bd=('BarcodeDetector' in window)?new BarcodeDetector({formats:['qr_code']}):null;
+  let on=true,stream=null;
+  const stop=()=>{on=false;if(stream)stream.getTracks().forEach(t=>t.stop());v.srcObject=null;$('scanBox').classList.add('hide')};
+  scanStop=stop;
+  const hit=t=>{stop();cb(t)};
+  if(!bd&&typeof jsQR!=='function'){msg('โหลดตัวสแกน QR ไม่ได้ (ต้องต่ออินเทอร์เน็ต)');return}
+
+  /* อ่าน QR จาก video/รูป: ใช้ตัวอ่านของเบราว์เซอร์ก่อน แล้วสำรองด้วย jsQR (ลองหลายขนาด) */
+  async function decode(src,w,h,sizes){
+    if(bd){try{const r=await bd.detect(src);if(r.length)return r[0].rawValue}catch(e){}}
+    if(typeof jsQR==='function'){
+      for(const m of sizes){
+        const k=Math.min(1,m/Math.max(w,h));cv.width=Math.round(w*k);cv.height=Math.round(h*k);
+        cx.drawImage(src,0,0,cv.width,cv.height);
+        const d=cx.getImageData(0,0,cv.width,cv.height),r=jsQR(d.data,d.width,d.height,{inversionAttempts:'attemptBoth'});
+        if(r&&r.data)return r.data;
+      }
+    }
+    return null;
+  }
+  const why=e=>(!navigator.mediaDevices||!window.isSecureContext)
+    ?'เบราว์เซอร์ไม่ยอมให้ใช้กล้องในหน้านี้ (ต้องเปิดผ่าน https หรือเปิดไฟล์ด้วย Chrome แบบ file://) — ใช้ปุ่มถ่าย/เลือกรูป QR ด้านล่างแทนได้'
+    :e&&e.name==='NotAllowedError'?'ยังไม่ได้อนุญาตกล้อง กดอนุญาตที่เบราว์เซอร์หรือในตั้งค่าเว็บไซต์ แล้วลองใหม่'
+    :e&&e.name==='NotFoundError'?'ไม่พบกล้องในเครื่องนี้ — ใช้ปุ่มถ่าย/เลือกรูป QR แทน'
+    :e&&e.name==='NotReadableError'?'กล้องถูกแอปอื่นใช้อยู่ ปิดแอปนั้นก่อน'
+    :'เปิดกล้องไม่ได้ ('+((e&&e.name)||'?')+') — ใช้ปุ่มถ่าย/เลือกรูป QR แทน';
+
+  function startCam(){
+    $('scanRetry').classList.add('hide');
+    msg('กำลังขออนุญาตใช้กล้อง… กด “อนุญาต” ที่หน้าต่างที่เด้งขึ้นมา');
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){msg(why());return}
+    navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false}).then(async s=>{
+      if(!on){s.getTracks().forEach(t=>t.stop());return}
+      stream=s;v.setAttribute('playsinline','');v.muted=true;v.srcObject=s;
+      try{await v.play()}catch(e){}
+      msg('เล็ง QR ให้อยู่ในกรอบ (ให้เห็นทั้งอันและไม่เบลอ)');
+      let busy=false;
+      const tick=async()=>{
+        if(!on)return;
+        if(!busy&&v.videoWidth&&v.readyState>=2){
+          busy=true;const t=await decode(v,v.videoWidth,v.videoHeight,[720,480]);busy=false;
+          if(t&&on)return hit(t);
+        }
+        setTimeout(tick,120);
+      };
+      tick();
+    }).catch(async e=>{
+      let extra='';
+      try{
+        const p=await navigator.permissions.query({name:'camera'});
+        if(p.state==='denied')extra=' (ตอนนี้กล้องถูกบล็อกไว้ แตะไอคอนกุญแจ/ตั้งค่าข้างช่องที่อยู่เว็บ แล้วเปลี่ยนกล้องเป็น “อนุญาต” จากนั้นกดลองอีกครั้ง)';
+      }catch(_){}
+      msg(why(e)+extra);
+      $('scanRetry').classList.remove('hide');
+    });
+  }
+  $('scanRetry').onclick=startCam;
+  startCam();
+
+  $('scanImg').onchange=e=>{
+    const f=e.target.files[0];e.target.value='';if(!f)return;
+    msg('กำลังอ่านรูป…');
+    const im=new Image();
+    im.onload=async()=>{
+      const t=await decode(im,im.naturalWidth,im.naturalHeight,[1600,1000,600]);
+      if(t)hit(t);else msg('อ่าน QR ไม่ได้ ลองถ่ายใกล้ขึ้น ให้ QR เต็มภาพ ไม่เบลอ ไม่สะท้อนแสง');
+    };
+    im.onerror=()=>msg('เปิดรูปนี้ไม่ได้');
+    im.src=URL.createObjectURL(f);
+  };
+}
+$('scanX').onclick=()=>scanStop&&scanStop();
+$('bScan').onclick=()=>scan(t=>{$('ci').value=norm(t.split('#').pop()).slice(-5);join($('ci').value)});
+
+/* pairing */
+const TITLE=document.title,HASHMAX=100*1024*1024;
+const dev=(()=>{const u=navigator.userAgent;
+  const o=/iPhone|iPad/.test(u)?'iPhone/iPad':/Android/.test(u)?'Android':/Windows/.test(u)?'Windows':/Mac/.test(u)?'Mac':/Linux/.test(u)?'Linux':'เครื่องอื่น';
+  const b=/Edg/.test(u)?'Edge':/Firefox/.test(u)?'Firefox':/Chrome/.test(u)?'Chrome':/Safari/.test(u)?'Safari':'';
+  return o+(b?' · '+b:'')})();
+let peerName='',lastCode='',role='',cur=null;
+const link=c=>location.protocol.startsWith('http')?location.href.split('#')[0]+'#'+c:c;
+
+function toast(t){const e=$('toast');e.textContent=t;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),1800)}
+async function copyTxt(t){
+  try{await navigator.clipboard.writeText(t)}
+  catch(e){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove()}
+  toast('คัดลอกแล้ว ✓');
+}
+function ping(t){
+  try{navigator.vibrate&&navigator.vibrate(120)}catch(e){}
+  try{const a=new(window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.connect(g);g.connect(a.destination);o.frequency.value=880;g.gain.value=.08;o.start();o.stop(a.currentTime+.12)}catch(e){}
+  if(document.hidden)document.title='📥 '+t;
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)document.title=TITLE});
+async function sha(b){
+  if(!(window.crypto&&crypto.subtle))return null;
+  const h=new Uint8Array(await crypto.subtle.digest('SHA-256',await b.arrayBuffer()));
+  return [...h].map(x=>x.toString(16).padStart(2,'0')).join('');
+}
+
+function needLib(){if(typeof Peer==='undefined'){err('โหลด PeerJS ไม่ได้ ต้องต่ออินเทอร์เน็ต');return true}}
+function host(tries=0){
+  if(needLib())return;role='h';
+  const code=rnd();setSt('กำลังสร้างห้อง…');
+  peer=new Peer(PRE+code);
+  peer.on('open',()=>{lastCode=code;$('codeOut').textContent=code;drawQR(link(code));setSt('รอเครื่องอื่นเข้าห้อง')});
+  peer.on('connection',c=>{if(conn&&conn.open&&conn._ok){c.close();return}wire(c,true)});
+  peer.on('disconnected',()=>{try{peer.reconnect()}catch(e){}});
+  peer.on('error',e=>{if(e.type==='unavailable-id'&&tries<5){peer.destroy();host(tries+1)}else err(e)});
+}
+function join(code){
+  code=norm(code);role='j';
+  if(code.length!==5){setSt('ใส่รหัสให้ครบ 5 ตัว','er');return}
+  if(needLib())return;
+  lastCode=code;setSt('กำลังเชื่อมต่อ…');
+  if(peer)peer.destroy();
+  peer=new Peer();
+  peer.on('open',()=>{
+    const c=peer.connect(PRE+code,{reliable:true,serialization:'raw'});conn=c;wire(c,false);
+    setTimeout(()=>{if(conn===c&&!c._ok){setSt('เชื่อมต่อไม่ติด หรือเจ้าของห้องยังไม่อนุญาต','er');$('bRe').classList.remove('hide')}},20000);
+  });
+  peer.on('error',e=>{err(e.type==='peer-unavailable'?'ไม่พบห้องรหัสนี้':e);$('bRe').classList.remove('hide')});
+}
+$('bJoin').onclick=()=>join($('ci').value);
+$('ci').oninput=e=>{e.target.value=norm(e.target.value)};
+$('ci').onkeydown=e=>{if(e.key==='Enter')join($('ci').value)};
+$('bRe').onclick=()=>{
+  $('bRe').classList.add('hide');
+  if(role==='j')join(lastCode);
+  else{if(peer&&peer.disconnected)try{peer.reconnect()}catch(e){}setSt('รอเครื่องอื่นเข้าห้อง')}
+};
+$('bCopy').onclick=()=>lastCode&&copyTxt(lastCode);
+$('bShare').onclick=async()=>{
+  const t=link(lastCode);if(!lastCode)return;
+  if(navigator.share&&t.startsWith('http')){
+    try{await navigator.share({title:'ส่งไฟล์ไม่ลดคุณภาพ',text:'เข้าห้องส่งไฟล์ รหัส '+lastCode,url:t});return}catch(e){if(e.name==='AbortError')return}
+  }
+  copyTxt(t);
+};
+
+function wire(c,isHost){
+  const go=()=>{
+    c._ok=true;conn=c;dc=c.dataChannel;dc.bufferedAmountLowThreshold=1<<20;
+    setSt('เชื่อมต่อกับ '+peerName+' ✓','ok');$('bRe').classList.add('hide');
+    const x=$('xfer');x.style.opacity=1;x.style.pointerEvents='auto';
+    if(!isHost)try{localStorage.setItem('lanx_last',lastCode)}catch(e){}
+    try{navigator.wakeLock&&navigator.wakeLock.request('screen').catch(()=>{})}catch(e){}
+  };
+  const hi=()=>{if(!isHost)c.send(JSON.stringify({t:'hi',name:dev}))};
+  if(c.open)hi();else c.on('open',hi);
+  c.on('data',d=>{
+    if(!c._ok){  /* ยังไม่ได้รับอนุญาต: รับเฉพาะข้อความทักทาย */
+      if(typeof d!=='string')return;
+      let m;try{m=JSON.parse(d)}catch(e){return}
+      if(isHost&&m.t==='hi'){
+        peerName=m.name||'เครื่องอื่น';
+        if(confirm(peerName+' ขอเข้าห้อง อนุญาตไหม?')){c.send(JSON.stringify({t:'ok',name:dev}));go()}else c.close();
+      }else if(!isHost&&m.t==='ok'){peerName=m.name||'เครื่องอื่น';go()}
+      return;
+    }
+    onMsg(d);
+  });
+  c.on('close',()=>{
+    if(conn!==c)return;
+    const x=$('xfer');x.style.opacity=.5;x.style.pointerEvents='none';dc=null;
+    setSt(c._ok?'หลุดการเชื่อมต่อ':'ไม่ได้รับอนุญาต หรือเชื่อมต่อไม่ติด','er');$('bRe').classList.remove('hide');
+  });
+  c.on('error',err);
+}
+
+/* UI items */
+const fmtT=s=>s<60?Math.ceil(s)+' วิ':Math.floor(s/60)+' นาที '+Math.ceil(s%60)+' วิ';
+function addItem(name,size,dir){
+  const d=document.createElement('div');d.className='item';
+  d.innerHTML='<div class="nm"></div><div class="meta"></div><div class="bar"><i></i></div><div class="out"><button class="x">✕ ยกเลิก</button></div>';
+  d.querySelector('.nm').textContent=(dir==='send'?'⬆️ ':'⬇️ ')+name;
+  $('list').prepend(d);
+  return {size,t0:performance.now(),last:0,meta:d.querySelector('.meta'),bar:d.querySelector('i'),out:d.querySelector('.out'),x:d.querySelector('.x')};
+}
+function upd(it,n,force){
+  const now=performance.now();
+  if(!force&&now-it.last<120)return;it.last=now;
+  const sp=n/Math.max((now-it.t0)/1000,.001);
+  it.bar.style.width=(it.size?n/it.size*100:100)+'%';
+  it.meta.textContent=fmt(n)+' / '+fmt(it.size)+' · '+fmt(sp)+'/s'+(n<it.size&&sp>0?' · เหลือ '+fmtT((it.size-n)/sp):'');
+}
+function fin(it,t){if(it.x)it.x.remove();it.out.textContent=t}
+function addMsg(v,me){
+  const d=document.createElement('div');d.className='item';
+  const m=document.createElement('div');m.className='msg'+(me?' me':'');m.textContent=(me?'⬆️ ':'⬇️ ')+v;
+  const r=document.createElement('div');r.className='row';
+  const c=document.createElement('button');c.textContent='คัดลอก';c.onclick=()=>copyTxt(v);r.appendChild(c);
+  if(/^https?:\/\/\S+$/.test(v)){const a=document.createElement('a');a.className='dl';a.style.margin='0';a.href=v;a.target='_blank';a.rel='noopener';a.textContent='เปิดลิงก์';r.appendChild(a)}
+  d.append(m,r);$('list').prepend(d);
+}
+
+/* receive */
+async function onMsg(d){
+  if(typeof d==='string'){
+    let m;try{m=JSON.parse(d)}catch(e){return}
+    if(m.t==='txt'){addMsg(m.v,false);ping('ข้อความใหม่')}
+    else if(m.t==='meta'){
+      const r=rx={name:m.name,size:m.size,type:m.type,sha:m.sha,parts:[],got:0,it:addItem(m.name,m.size,'recv')};
+      r.it.x.onclick=()=>{if(rx!==r)return;try{dc.send(JSON.stringify({t:'stop'}))}catch(e){}fin(r.it,'ยกเลิกแล้ว');rx=null};
+    }
+    else if(m.t==='stop'){if(cur)cur.cancel=true}
+    else if(m.t==='cancel'){if(rx){fin(rx.it,'ผู้ส่งยกเลิก');rx=null}}
+    else if(m.t==='end'&&rx){
+      const r=rx;rx=null;
+      const ty=r.type||'',blob=new Blob(r.parts,{type:ty||'application/octet-stream'}),url=URL.createObjectURL(blob);
+      upd(r.it,r.size,true);fin(r.it,'');const o=r.it.out;
+      if(ty.startsWith('image/')){const i=document.createElement('img');i.src=url;o.appendChild(i)}
+      else if(ty.startsWith('video/')){const v=document.createElement('video');v.src=url;v.controls=true;o.appendChild(v)}
+      else if(ty.startsWith('audio/')){const v=document.createElement('audio');v.src=url;v.controls=true;v.style.width='100%';o.appendChild(v)}
+      const a=document.createElement('a');a.className='dl';a.href=url;a.download=r.name;a.textContent='⬇️ บันทึกไฟล์';o.appendChild(a);
+      ping('ได้รับ '+r.name);
+      const s=document.createElement('div');s.className='meta';o.appendChild(s);
+      if(blob.size!==r.size)s.textContent='⚠️ ขนาดไม่ตรง ไฟล์อาจไม่ครบ';
+      else if(r.sha){const h=await sha(blob);if(h)s.textContent=h===r.sha?'✓ ตรวจ SHA-256 แล้ว ตรงกับต้นฉบับ 100%':'⚠️ SHA-256 ไม่ตรง ไฟล์อาจเสียหาย'}
+    }
+  }else if(rx&&d){
+    rx.parts.push(d);rx.got+=d.byteLength;upd(rx.it,rx.got);
+  }
+}
+
+/* send */
+function waitDrain(){return new Promise(r=>{dc.onbufferedamountlow=()=>{dc.onbufferedamountlow=null;r()}})}
+async function sendFile(f){
+  const it=addItem(f.name,f.size,'send'),me=cur={cancel:false};
+  it.x.onclick=()=>{me.cancel=true};
+  let sh=null;
+  if(f.size<=HASHMAX){it.meta.textContent='กำลังคำนวณ SHA-256…';try{sh=await sha(f)}catch(e){}}
+  dc.send(JSON.stringify({t:'meta',name:f.name,size:f.size,type:f.type,sha:sh}));
+  let off=0;
+  while(off<f.size&&!me.cancel){
+    const big=new Uint8Array(await f.slice(off,off+READ).arrayBuffer());
+    for(let p=0;p<big.length&&!me.cancel;p+=PIECE){
+      if(!dc||dc.readyState!=='open')throw new Error('การเชื่อมต่อหลุด');
+      if(dc.bufferedAmount>4<<20)await waitDrain();
+      dc.send(big.subarray(p,p+PIECE));
+    }
+    off+=big.length;upd(it,off);
+  }
+  if(me.cancel){dc.send(JSON.stringify({t:'cancel'}));fin(it,'ยกเลิกแล้ว');return}
+  dc.send(JSON.stringify({t:'end'}));
+  upd(it,f.size,true);fin(it,'ส่งครบแล้ว ✓'+(sh?' (แนบ SHA-256 ให้ปลายทางตรวจ)':''));
+}
+function queue(fs){
+  if(!dc||dc.readyState!=='open'){toast('ยังไม่ได้เชื่อมต่อ');return}
+  for(const f of fs)chain=chain.then(()=>sendFile(f)).catch(e=>{toast(e.message||'ส่งไม่สำเร็จ')});
+}
+function sendTxt(){
+  const v=$('ti').value.trim();if(!v)return;
+  if(!dc||dc.readyState!=='open'){toast('ยังไม่ได้เชื่อมต่อ');return}
+  dc.send(JSON.stringify({t:'txt',v}));addMsg(v,true);$('ti').value='';
+}
+$('bTxt').onclick=sendTxt;
+$('ti').onkeydown=e=>{if(e.key==='Enter')sendTxt()};
+$('bAll').onclick=()=>[...document.querySelectorAll('a[download]')].reverse().forEach((a,i)=>setTimeout(()=>a.click(),i*500));
+$('bClr').onclick=()=>{$('list').textContent=''};
+$('drop').onclick=()=>$('file').click();
+$('file').onchange=e=>{queue([...e.target.files]);e.target.value=''};
+document.addEventListener('dragover',e=>e.preventDefault());
+document.addEventListener('drop',e=>{e.preventDefault();if(e.dataTransfer.files.length)queue([...e.dataTransfer.files])});
+document.addEventListener('paste',e=>{
+  const fs=[...(e.clipboardData&&e.clipboardData.files||[])];
+  if(!fs.length)return;e.preventDefault();
+  queue(fs.map(f=>/^image\.\w+$/.test(f.name)?new File([f],'paste-'+Date.now()+'.'+(f.type.split('/')[1]||'png'),{type:f.type}):f));
+});
+
+/* start: เปิดด้วย #รหัส = เข้าห้องอัตโนมัติ */
+let lastRoom='';try{lastRoom=localStorage.getItem('lanx_last')||''}catch(e){}
+if(lastRoom){const b=$('bLast');b.textContent='🕘 ห้องล่าสุด '+lastRoom;b.classList.remove('hide');b.onclick=()=>{$('ci').value=lastRoom;join(lastRoom)}}
+const h=norm(location.hash);
+if(h.length===5){tab(false);$('ci').value=h;join(h)}else tab(true);
+</script>
+</body>
+</html>
